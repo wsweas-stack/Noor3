@@ -1,0 +1,27 @@
+# Render Blueprint — منصة نور
+# ينشر كل شيء كخدمة واحدة: واجهات Vite المبنية (dist) + API على نفس المنفذ.
+# ارفع هذا الملف مع المشروع على GitHub ثم في Render اختر (New → Blueprint).
+services:
+  - type: web
+    name: noor-platform
+    runtime: node
+    plan: free
+    healthCheckPath: /api/health
+    # طبّق ترحيلات Prisma المعتمدة قبل تشغيل API والواجهة.
+    startCommand: npm run db:migrate && npm start
+    buildCommand: npm install && npm run build
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # بعد أول نشر، ضع هنا الرابط الفعلي للخدمة مثل https://noor.onrender.com
+      # وأعد نشرًا واحدًا لتفعيل CORS وكوكي الجلسة الآمنة.
+      - key: CLIENT_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false

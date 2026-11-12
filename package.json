@@ -1,0 +1,48 @@
+{
+  "name": "noor-platform-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:web": "vite",
+    "dev:api": "node server/index.js",
+    "start": "node server/index.js",
+    "start:api": "node server/index.js",
+    "db:migrate": "prisma migrate deploy",
+    "db:migrate:legacy": "node server/migrate.js",
+    "db:generate": "prisma generate",
+    "db:seed": "prisma db seed",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@vitejs/plugin-react": "latest",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.4",
+    "helmet": "^8.3.0",
+    "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
+    "prisma": "7.10.1",
+    "react": "latest",
+    "react-dom": "latest",
+    "qrcode.react": "^4.2.0",
+    "react-router-dom": "latest",
+    "typescript": "latest",
+    "vite": "latest"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true
+  }
+}

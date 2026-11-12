@@ -1,0 +1,439 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model adhkar_daily_progress {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String           @db.Uuid
+  adhkar_item_id   String           @db.Uuid
+  progress_date    DateTime         @default(dbgenerated("CURRENT_DATE")) @db.Date
+  repetition_count Int              @default(0)
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  adhkar_items     adhkar_items     @relation(fields: [adhkar_item_id], references: [id], onUpdate: NoAction)
+  student_profiles student_profiles @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([student_id, adhkar_item_id, progress_date])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model adhkar_items {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                 String                  @db.VarChar(200)
+  content               String
+  category              String                  @db.VarChar(30)
+  repetition_count      Int
+  sort_order            Int                     @default(0)
+  is_active             Boolean                 @default(true)
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  adhkar_daily_progress adhkar_daily_progress[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model attendance {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id  String   @unique @db.Uuid
+  status      String   @db.VarChar(20)
+  recorded_by String?  @db.Uuid
+  recorded_at DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [recorded_by], references: [id], onUpdate: NoAction)
+  sessions    sessions @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model audit_logs {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id     String?  @db.Uuid
+  action      String   @db.VarChar(120)
+  entity_type String   @db.VarChar(120)
+  entity_id   String?  @db.Uuid
+  metadata    Json     @default("{}")
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  users       users?   @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([entity_type, entity_id, created_at(sort: Desc)], map: "audit_logs_entity_idx")
+  @@index([user_id, created_at(sort: Desc)], map: "audit_logs_user_created_idx")
+}
+
+model auth_sessions {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  token_hash String   @unique @db.Char(64)
+  expires_at DateTime @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires_at], map: "auth_sessions_expiry_idx")
+  @@index([user_id], map: "auth_sessions_user_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model baqarah_daily_completions {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String           @db.Uuid
+  completion_date  DateTime         @default(dbgenerated("CURRENT_DATE")) @db.Date
+  last_ayah        Int?             @db.SmallInt
+  last_page        Int?             @db.SmallInt
+  notes            String?
+  is_completed     Boolean          @default(false)
+  completed_at     DateTime?        @db.Timestamptz(6)
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  student_profiles student_profiles @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([student_id, completion_date])
+}
+
+model certificates {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id         String           @db.Uuid
+  title              String           @db.VarChar(200)
+  certificate_number String           @unique @db.VarChar(100)
+  issued_by          String?          @db.Uuid
+  issued_at          DateTime         @default(now()) @db.Timestamptz(6)
+  file_url           String?
+  created_at         DateTime         @default(now()) @db.Timestamptz(6)
+  users              users?           @relation(fields: [issued_by], references: [id], onUpdate: NoAction)
+  student_profiles   student_profiles @relation(fields: [student_id], references: [user_id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model chat_messages {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversation_id String        @db.Uuid
+  sender_type     String        @db.VarChar(20)
+  message         String
+  created_at      DateTime      @default(now()) @db.Timestamptz(6)
+  conversations   conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([conversation_id, created_at], map: "chat_messages_conversation_created_idx")
+}
+
+model child_profiles {
+  user_id            String               @id @db.Uuid
+  date_of_birth      DateTime?            @db.Date
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  student_profiles   student_profiles     @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  parent_child_links parent_child_links[]
+}
+
+model conversations {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String          @db.Uuid
+  created_at    DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime        @default(now()) @db.Timestamptz(6)
+  chat_messages chat_messages[]
+  users         users           @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id, updated_at(sort: Desc)], map: "conversations_user_updated_idx")
+}
+
+model daily_wird_completions {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String           @db.Uuid
+  wird_id          String           @db.Uuid
+  completion_date  DateTime         @default(dbgenerated("CURRENT_DATE")) @db.Date
+  is_completed     Boolean          @default(true)
+  completed_at     DateTime?        @db.Timestamptz(6)
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  student_profiles student_profiles @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  daily_wirds      daily_wirds      @relation(fields: [wird_id, student_id], references: [id, student_id], onUpdate: NoAction)
+
+  @@unique([student_id, completion_date])
+}
+
+model daily_wirds {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id             String                   @unique(map: "daily_wirds_one_active_per_student", where: raw("is_active")) @db.Uuid
+  wird_description       String
+  start_reference        String                   @db.VarChar(200)
+  end_reference          String                   @db.VarChar(200)
+  is_active              Boolean                  @default(true)
+  created_at             DateTime                 @default(now()) @db.Timestamptz(6)
+  daily_wird_completions daily_wird_completions[]
+  student_profiles       student_profiles         @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id, student_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model parent_child_links {
+  parent_id      String         @db.Uuid
+  child_id       String         @db.Uuid
+  relationship   String?        @db.VarChar(50)
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  child_profiles child_profiles @relation(fields: [child_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  users          users          @relation(fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([parent_id, child_id])
+  @@index([child_id], map: "parent_child_links_child_idx")
+}
+
+model password_reset_requests {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String    @db.Uuid
+  token_hash String    @unique @db.Char(64)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  id                          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id                  String                       @db.Uuid
+  amount                      Decimal                      @db.Decimal(12, 2)
+  currency                    String                       @db.VarChar(3)
+  payment_method              String                       @db.VarChar(50)
+  status                      String                       @default("pending") @db.VarChar(20)
+  transaction_reference       String?                      @unique(map: "payments_transaction_reference_unique", where: raw("(transaction_reference IS NOT NULL)")) @db.VarChar(255)
+  metadata                    Json                         @default("{}")
+  created_at                  DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                     @default(now()) @db.Timestamptz(6)
+  student_profiles            student_profiles             @relation(fields: [student_id], references: [user_id], onUpdate: NoAction)
+  session_credit_transactions session_credit_transactions[]
+
+  @@unique([id, student_id])
+  @@index([student_id, created_at(sort: Desc)], map: "payments_student_created_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model progress_records {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String            @db.Uuid
+  teacher_id       String?           @db.Uuid
+  progress_type    String            @default("memorization") @db.VarChar(20)
+  surah_number     Int               @db.SmallInt
+  start_ayah       Int               @db.SmallInt
+  end_ayah         Int               @db.SmallInt
+  juz_number       Int?              @db.SmallInt
+  notes            String?
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  student_profiles student_profiles  @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  teacher_profiles teacher_profiles? @relation(fields: [teacher_id], references: [user_id], onUpdate: NoAction)
+
+  @@index([student_id, created_at(sort: Desc)], map: "progress_records_student_created_idx")
+}
+
+model schema_migrations {
+  filename   String   @id
+  applied_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model session_credit_transactions {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String           @db.Uuid
+  amount_delta     Int
+  reason           String           @db.VarChar(20)
+  session_id       String?          @unique(map: "session_credit_attendance_once", where: raw("((reason)::text = 'attendance'::text)")) @db.Uuid
+  payment_id       String?          @unique(map: "session_credit_payment_once", where: raw("((reason)::text = 'payment'::text)")) @db.Uuid
+  note             String?
+  created_by       String?          @db.Uuid
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  users            users?           @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  payments         payments?        @relation(fields: [payment_id, student_id], references: [id, student_id], onUpdate: NoAction)
+  sessions         sessions?        @relation(fields: [session_id, student_id], references: [id, student_id], onUpdate: NoAction)
+  student_profiles student_profiles @relation(fields: [student_id], references: [user_id], onUpdate: NoAction)
+
+  @@unique([id, student_id])
+  @@index([student_id, created_at(sort: Desc)], map: "session_credit_student_created_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sessions {
+  id                          String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teacher_id                  String                       @db.Uuid
+  student_id                  String                       @db.Uuid
+  availability_slot_id        String?                      @unique @db.Uuid
+  scheduled_at                DateTime                     @db.Timestamptz(6)
+  duration_minutes            Int
+  status                      String                       @default("scheduled") @db.VarChar(20)
+  meeting_url                 String?
+  created_at                  DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                     @default(now()) @db.Timestamptz(6)
+  attendance                  attendance?
+  session_credit_transactions session_credit_transactions[]
+  teacher_availability_slots  teacher_availability_slots?  @relation(fields: [availability_slot_id, teacher_id], references: [id, teacher_id], onUpdate: NoAction)
+  student_profiles            student_profiles             @relation(fields: [student_id], references: [user_id], onUpdate: NoAction)
+  teacher_profiles            teacher_profiles             @relation(fields: [teacher_id], references: [user_id], onUpdate: NoAction)
+
+  @@unique([id, student_id])
+  @@index([student_id, scheduled_at(sort: Desc)], map: "sessions_student_schedule_idx")
+  @@index([teacher_id, scheduled_at(sort: Desc)], map: "sessions_teacher_schedule_idx")
+}
+
+model student_profiles {
+  user_id                     String                        @id @db.Uuid
+  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  adhkar_daily_progress       adhkar_daily_progress[]
+  baqarah_daily_completions   baqarah_daily_completions[]
+  certificates                certificates[]
+  child_profiles              child_profiles?
+  daily_wird_completions      daily_wird_completions[]
+  daily_wirds                 daily_wirds?
+  payments                    payments[]
+  progress_records            progress_records[]
+  session_credit_transactions session_credit_transactions[]
+  sessions                    sessions[]
+  teacher_notes               teacher_notes[]
+  users                       users                         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  student_qr_codes            student_qr_codes?
+  student_teachers            student_teachers[]
+}
+
+model student_qr_codes {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String           @unique(map: "student_qr_codes_one_active_per_student", where: raw("is_active")) @db.Uuid
+  token_hash       String           @unique
+  is_active        Boolean          @default(true)
+  expires_at       DateTime?        @db.Timestamptz(6)
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  student_profiles student_profiles @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model student_teachers {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String           @db.Uuid
+  teacher_id       String           @db.Uuid
+  assigned_at      DateTime         @default(now()) @db.Timestamptz(6)
+  ended_at         DateTime?        @db.Timestamptz(6)
+  student_profiles student_profiles @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  teacher_profiles teacher_profiles @relation(fields: [teacher_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([student_id, teacher_id], map: "student_teachers_active_pair_unique", where: raw("(ended_at IS NULL)"))
+  @@index([teacher_id, student_id], map: "student_teachers_teacher_active_idx", where: raw("(ended_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model teacher_availability_slots {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teacher_id       String           @db.Uuid
+  starts_at        DateTime         @db.Timestamptz(6)
+  ends_at          DateTime         @db.Timestamptz(6)
+  is_open          Boolean          @default(true)
+  created_at       DateTime         @default(now()) @db.Timestamptz(6)
+  sessions         sessions[]
+  teacher_profiles teacher_profiles @relation(fields: [teacher_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([id, teacher_id])
+  @@unique([teacher_id, starts_at, ends_at])
+  @@index([teacher_id, starts_at], map: "teacher_availability_open_idx", where: raw("is_open"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model teacher_profiles {
+  user_id                    String                       @id @db.Uuid
+  bio                        String?
+  specialization             String?                      @db.VarChar(200)
+  experience_years           Int?
+  is_approved                Boolean                      @default(false)
+  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  progress_records           progress_records[]
+  sessions                   sessions[]
+  student_teachers           student_teachers[]
+  teacher_availability_slots teacher_availability_slots[]
+  teacher_notes              teacher_notes[]
+  users                      users                        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model teacher_notes {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id       String            @db.Uuid
+  teacher_id       String            @db.Uuid
+  note             String
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  student_profiles student_profiles  @relation(fields: [student_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  teacher_profiles teacher_profiles  @relation(fields: [teacher_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([student_id, created_at(sort: Desc)], map: "teacher_notes_student_created_idx")
+  @@index([teacher_id, created_at(sort: Desc)], map: "teacher_notes_teacher_created_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model users {
+  id                          String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  full_name                   String                        @db.VarChar(200)
+  email                       String                        @db.VarChar(320)
+  password_hash               String
+  role                        String                        @db.VarChar(20)
+  phone                       String?                       @db.VarChar(40)
+  avatar                      String?
+  is_active                   Boolean                       @default(true)
+  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  attendance                  attendance[]
+  audit_logs                  audit_logs[]
+  auth_sessions               auth_sessions[]
+  certificates                certificates[]
+  conversations               conversations[]
+  parent_child_links          parent_child_links[]
+  password_reset_requests     password_reset_requests[]
+  created_platform_programs   platform_programs[]          @relation("platform_program_creator")
+  updated_platform_settings   platform_settings[]          @relation("platform_setting_updater")
+  platform_reviews            platform_reviews[]           @relation("platform_review_author")
+  reviewed_platform_reviews   platform_reviews[]           @relation("platform_review_moderator")
+  quran_bookmarks             quran_bookmarks[]
+  session_credit_transactions session_credit_transactions[]
+  student_profiles            student_profiles?
+  teacher_profiles            teacher_profiles?
+}
+
+model platform_reviews {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String    @unique @db.Uuid
+  submitted_role String   @db.VarChar(20)
+  rating        Int       @db.SmallInt
+  review_text   String
+  status        String    @default("pending") @db.VarChar(20)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  reviewed_by   String?   @db.Uuid
+  reviewed_at   DateTime? @db.Timestamptz(6)
+  author        users     @relation("platform_review_author", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  moderator     users?    @relation("platform_review_moderator", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([status, created_at(sort: Desc)], map: "platform_reviews_status_created_idx")
+}
+
+model platform_programs {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String    @db.VarChar(200)
+  description String    @default("")
+  is_active   Boolean   @default(true)
+  sort_order  Int       @default(0)
+  created_by  String?   @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime  @default(now()) @db.Timestamptz(6)
+  creator     users?    @relation("platform_program_creator", fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+}
+
+model platform_settings {
+  key        String    @id @db.VarChar(120)
+  value      Json      @db.JsonB
+  updated_by String?   @db.Uuid
+  updated_at DateTime  @default(now()) @db.Timestamptz(6)
+  updater    users?    @relation("platform_setting_updater", fields: [updated_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+}
+
+model quran_bookmarks {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String   @db.Uuid
+  surah_number  Int      @db.SmallInt
+  ayah_number   Int      @db.SmallInt
+  label         String?  @db.VarChar(200)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  users         users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, surah_number, ayah_number])
+  @@index([user_id, created_at(sort: Desc)], map: "quran_bookmarks_user_created_idx")
+}

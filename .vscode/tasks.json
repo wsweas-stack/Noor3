@@ -1,0 +1,426 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Get adhkar page design guidance",
+			"type": "shell",
+			"command": "python",
+			"args": [
+				"C:\\Users\\PC\\.agents\\skills\\ui-ux-pro-max\\scripts\\search.py",
+				"Quran learning spiritual wellness Arabic",
+				"--design-system",
+				"-p",
+				"Noor"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Retry adhkar page design guidance",
+			"type": "shell",
+			"command": "py",
+			"args": [
+				"-3",
+				"C:\\Users\\PC\\.agents\\skills\\ui-ux-pro-max\\scripts\\search.py",
+				"Quran learning spiritual wellness Arabic",
+				"--design-system",
+				"-p",
+				"Noor"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Retry adhkar design search",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"C:\\Users\\PC\\.agents\\skills\\ui-ux-pro-max\\scripts\\search.py",
+				"Quran learning spiritual wellness Arabic",
+				"--design-system",
+				"-p",
+				"Noor"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run database migrations",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:migrate"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Build frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run Express API",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev:api"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check Prisma package versions",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"view",
+				"prisma@7.10.1",
+				"@prisma/client@7.10.1",
+				"@prisma/adapter-pg@7.10.1",
+				"version"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify Prisma client version",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"view",
+				"@prisma/client@7.10.1",
+				"version"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify Prisma adapter version",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"view",
+				"@prisma/adapter-pg@7.10.1",
+				"version"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Install pinned Prisma packages",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"install",
+				"--save-exact",
+				"prisma@7.10.1",
+				"@prisma/client@7.10.1",
+				"@prisma/adapter-pg@7.10.1"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Approve Prisma setup scripts",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"approve-scripts",
+				"prisma",
+				"@prisma/engines"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Introspect current Neon schema",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"prisma",
+				"--",
+				"db",
+				"pull"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Prepare Prisma baseline migration",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"-e",
+				"const fs = require('node:fs/promises'); const path = require('node:path'); (async () => { const root = process.cwd(); const dir = path.join(root, 'prisma', 'migrations', '0_init'); await fs.mkdir(dir, { recursive: true }); const files = ['001_initial_schema.sql', '002_auth_sessions.sql', '003_balance_view.sql']; const parts = ['CREATE TABLE IF NOT EXISTS schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW());', ...await Promise.all(files.map(name => fs.readFile(path.join(root, 'server', 'migrations', name), 'utf8'))), `INSERT INTO schema_migrations (filename) VALUES ('001_initial_schema.sql'), ('002_auth_sessions.sql'), ('003_balance_view.sql') ON CONFLICT (filename) DO NOTHING;`]; const output = path.join(dir, 'migration.sql'); await fs.writeFile(output, parts.join('\\n\\n'), 'utf8'); console.log(`Created baseline migration (${(await fs.stat(output)).size} bytes).`); })().catch(error => { console.error(error.message); process.exitCode = 1; });"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Prepare Prisma baseline from SQL",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"scripts/prepare-prisma-baseline.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Validate Prisma schema",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"prisma",
+				"--",
+				"validate"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Revalidate Prisma schema",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"prisma",
+				"--",
+				"validate"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Generate Prisma client",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:generate"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Seed Neon development accounts",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:seed"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review Prisma migration diff",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"prisma",
+				"--",
+				"migrate",
+				"diff",
+				"--from-config-datasource",
+				"--to-schema-datamodel",
+				"prisma/schema.prisma",
+				"--script"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Review Prisma migration diff v2",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"prisma",
+				"--",
+				"migrate",
+				"diff",
+				"--from-config-datasource",
+				"--to-schema",
+				"prisma/schema.prisma",
+				"--script"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Baseline existing Neon schema",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"exec",
+				"prisma",
+				"--",
+				"migrate",
+				"resolve",
+				"--applied",
+				"0_init"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Deploy Prisma database migration",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:migrate:deploy"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Seed role demo accounts",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:seed"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify Prisma migration status",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"db:migrate:status"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Apply legacy database migrations",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"server/migrate.js"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start Noor frontend for verification",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start updated Noor API on 3001",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"-e",
+				"process.env.PORT='3001'; import('./server/index.js')"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start review verification frontend",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"set VITE_API_URL=http://127.0.0.1:3001/api&& npm run dev -- --host 127.0.0.1 --port 5174"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start updated API on port 3001",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"-e",
+				"process.env.PORT=\"3001\"; import(\"./server/index.js\")"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start isolated Vite verification frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev",
+				"--",
+				"--config",
+				"vite.verify.config.js",
+				"--host",
+				"127.0.0.1",
+				"--port",
+				"5174"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start Noor frontend on 5174",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1",
+				"--port",
+				"5174",
+				"--strictPort"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Start Noor API on port 3000",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev:api"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "npm run build",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false
+		}
+	]
+}
