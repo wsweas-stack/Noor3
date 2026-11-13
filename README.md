@@ -147,4 +147,5 @@ UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';
 
 عميل REST في `src/lib/api.js` يستخدم Cookies عبر `credentials: include` ورمز Bearer. الجلسات مخزنة في قاعدة البيانات؛ تضبط CORS على `CLIENT_URL`، وتُرفض طلبات الكتابة من أصل آخر. لا يحتوي ملف الواجهة على بيانات اتصال Neon.
 #   N o o r 3  
+ #   T w s i l  
  
