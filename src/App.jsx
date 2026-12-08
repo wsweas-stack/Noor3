@@ -29,6 +29,67 @@ const adminLinks = [['لوحة الإدارة','/admin',LayoutDashboard],['ال�
 const allRoles = { student: studentLinks, child: [studentLinks[0], studentLinks[1], studentLinks[2], studentLinks[3], studentLinks[4], studentLinks[6], studentLinks[7], studentLinks[8], studentLinks[9], studentLinks[10]], parent: parentLinks, teacher: teacherLinks, admin: adminLinks };
 const roleNames = {student:'طالب',child:'طالب صغير',parent:'ولي أمر',teacher:'محفظ',admin:'مدير النظام'};
 
+let validationErrorSequence = 0;
+
+function validationMessage(control) {
+  const { validity } = control;
+  if (validity.valueMissing) return 'هذا الحقل مطلوب.';
+  if (validity.typeMismatch) {
+    if (control.type === 'email') return 'يرجى إدخال بريد إلكتروني صحيح.';
+    if (control.type === 'url') return 'يرجى إدخال رابط صحيح.';
+    return 'يرجى إدخال قيمة صحيحة.';
+  }
+  if (validity.patternMismatch) return 'تنسيق القيمة غير صحيح.';
+  if (validity.tooShort) return `أدخل ${control.minLength} أحرف على الأقل.`;
+  if (validity.tooLong) return `الحد الأقصى ${control.maxLength} حرفًا.`;
+  if (validity.rangeUnderflow) return `القيمة يجب ألا تقل عن ${control.min}.`;
+  if (validity.rangeOverflow) return `القيمة يجب ألا تزيد عن ${control.max}.`;
+  if (validity.stepMismatch) return 'يرجى إدخال قيمة مناسبة.';
+  return 'يرجى التحقق من قيمة هذا الحقل.';
+}
+
+function updateFieldValidation(control) {
+  if (!(control instanceof HTMLInputElement)
+    && !(control instanceof HTMLSelectElement)
+    && !(control instanceof HTMLTextAreaElement)) return;
+
+  const existingId = control.dataset.validationErrorId;
+  if (control.validity.valid) {
+    if (!existingId) return;
+    document.getElementById(existingId)?.remove();
+    delete control.dataset.validationErrorId;
+    control.removeAttribute('aria-invalid');
+    const descriptions = (control.getAttribute('aria-describedby') || '')
+      .split(/\s+/)
+      .filter((id) => id && id !== existingId);
+    if (descriptions.length) control.setAttribute('aria-describedby', descriptions.join(' '));
+    else control.removeAttribute('aria-describedby');
+    return;
+  }
+
+  const errorId = existingId || `field-validation-${++validationErrorSequence}`;
+  let error = document.getElementById(errorId);
+  if (!error) {
+    error = document.createElement('small');
+    error.id = errorId;
+    error.className = 'inline-validation-error';
+    error.setAttribute('role', 'alert');
+    control.insertAdjacentElement('afterend', error);
+    control.dataset.validationErrorId = errorId;
+  }
+  error.textContent = validationMessage(control);
+  control.setAttribute('aria-invalid', 'true');
+  const descriptions = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+  if (!descriptions.includes(errorId)) {
+    control.setAttribute('aria-describedby', [...descriptions, errorId].join(' '));
+  }
+}
+
+function handleInvalidField(event) {
+  event.preventDefault();
+  updateFieldValidation(event.target);
+}
+
 function App(){
   const [role,setRole] = useState('student');
   const [mobileOpen,setMobileOpen] = useState(false);
@@ -75,7 +136,13 @@ function App(){
       mutationObserver.disconnect();
     };
   }, [location.pathname]);
-  return <div dir="rtl" className="app-shell" onInvalidCapture={(event) => event.preventDefault()}>
+  return <div
+    dir="rtl"
+    className="app-shell"
+    onInvalidCapture={handleInvalidField}
+    onInputCapture={(event) => updateFieldValidation(event.target)}
+    onChangeCapture={(event) => updateFieldValidation(event.target)}
+  >
     {isPublic ? <PublicLayout notify={notify}/> : <DashboardLayout role={role} setRole={setRole} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} notify={notify}/>}
     {notice && <div className="toast"><CheckCircle2 size={18}/>{notice}</div>}
   </div>;
