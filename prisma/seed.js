@@ -34,7 +34,23 @@ const testAccounts = [
   { role: "child", email: "child.demo@noor.local", full_name: "Demo Child" },
   { role: "parent", email: "parent.demo@noor.local", full_name: "Demo Parent" },
   { role: "teacher", email: "teacher.demo@noor.local", full_name: "Demo Teacher" },
+  { role: "teacher", email: "teacher.ibrahim.demo@noor.local", full_name: "ابراهيم محمد (تجريبي)" },
   { role: "admin", email: "admin.demo@noor.local", full_name: "Demo Admin" },
+];
+
+const demoPrograms = [
+  {
+    title: "الحفظ المنهجي للقرآن الكريم (تجريبي)",
+    description: "خطة تجريبية لتقسيم الحفظ إلى مقاطع قصيرة، مع متابعة أسبوعية ومراجعة دورية. هذا المحتوى تجريبي وقابل للتعديل من الإدارة.",
+  },
+  {
+    title: "تحسين التلاوة والتجويد (تجريبي)",
+    description: "مسار تجريبي للتدرب على مخارج الحروف وأحكام التجويد من خلال القراءة والمراجعة. هذا المحتوى تجريبي وقابل للتعديل من الإدارة.",
+  },
+  {
+    title: "تثبيت الحفظ والمراجعة (تجريبي)",
+    description: "برنامج تجريبي لمراجعة المحفوظ وتقوية الاسترجاع، مع أهداف أسبوعية قابلة للتعديل. هذا المحتوى تجريبي وقابل للتعديل من الإدارة.",
+  },
 ];
 
 try {
@@ -78,6 +94,8 @@ try {
     const child = users.find(({ account }) => account.role === "child").user;
     const parent = users.find(({ account }) => account.role === "parent").user;
     const teacher = users.find(({ account }) => account.role === "teacher").user;
+    const demoTeacher = users.find(({ account }) => account.email === "teacher.ibrahim.demo@noor.local").user;
+    const admin = users.find(({ account }) => account.role === "admin").user;
 
     await transaction.student_profiles.upsert({
       where: { user_id: student.id },
@@ -99,6 +117,40 @@ try {
       create: { user_id: teacher.id, is_approved: true },
       update: { is_approved: true },
     });
+    await transaction.teacher_profiles.upsert({
+      where: { user_id: demoTeacher.id },
+      create: {
+        user_id: demoTeacher.id,
+        bio: "ملف تجريبي لعرض صفحة المحفظ، ولا يمثل شخصًا أو مؤهلات حقيقية.",
+        specialization: "تحفيظ القرآن الكريم (بيانات تجريبية)",
+        is_approved: true,
+      },
+      update: {
+        bio: "ملف تجريبي لعرض صفحة المحفظ، ولا يمثل شخصًا أو مؤهلات حقيقية.",
+        specialization: "تحفيظ القرآن الكريم (بيانات تجريبية)",
+        is_approved: true,
+      },
+    });
+    for (const [index, program] of demoPrograms.entries()) {
+      const existingProgram = await transaction.platform_programs.findFirst({
+        where: { title: program.title },
+      });
+      const data = {
+        description: program.description,
+        is_active: true,
+        sort_order: (index + 1) * 10,
+      };
+      if (existingProgram) {
+        await transaction.platform_programs.update({
+          where: { id: existingProgram.id },
+          data,
+        });
+      } else {
+        await transaction.platform_programs.create({
+          data: { ...program, ...data, created_by: admin.id },
+        });
+      }
+    }
     await transaction.parent_child_links.upsert({
       where: { parent_id_child_id: { parent_id: parent.id, child_id: child.id } },
       create: { parent_id: parent.id, child_id: child.id, relationship: "parent" },
