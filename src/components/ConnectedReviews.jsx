@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, MessageSquareText, Star } from 'lucide-react';
-import { authApi, reviewsApi } from '../lib/api.js';
+import { authApi, readPublicCache, reviewsApi } from '../lib/api.js';
 import { formatDate } from '../lib/date.js';
 
 const roleLabels = {
@@ -54,10 +54,11 @@ function PageTitle({ title, description }) {
 }
 
 export function ConnectedPublicReviewsPage({ compact = false } = {}) {
-  const [reviews, setReviews] = useState([]);
-  const [summary, setSummary] = useState({ count: 0, average_rating: 0 });
+  const cached = readPublicCache('reviews');
+  const [reviews, setReviews] = useState(cached?.reviews || []);
+  const [summary, setSummary] = useState(cached?.summary || { count: 0, average_rating: 0 });
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
 
   useEffect(() => {
     let active = true;

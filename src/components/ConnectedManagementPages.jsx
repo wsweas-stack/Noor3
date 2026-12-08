@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Award, BookOpen, ClipboardList, Plus, Settings, Users } from 'lucide-react';
-import { adminApi, apiRequest, parentApi, teacherApi } from '../lib/api.js';
+import { adminApi, apiRequest, parentApi, readPublicCache, teacherApi } from '../lib/api.js';
 import { formatDateTime } from '../lib/date.js';
 
 const roleLabels = {
@@ -244,12 +244,13 @@ export function ConnectedManagementPage({ slug, role, notify }) {
 }
 
 export function ConnectedProgramsPage() {
-  const [programs, setPrograms] = useState([]);
+  const cached = readPublicCache('programs');
+  const [programs, setPrograms] = useState(cached?.programs || []);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   useEffect(() => {
     let active = true;
-    apiRequest('/api/programs')
+    apiRequest('/api/programs', { cacheKey: 'programs', cacheTtlMs: 5 * 60 * 1000 })
       .then(({ programs: result }) => { if (active) setPrograms(result); })
       .catch((requestError) => { if (active) setError(requestError.message); })
       .finally(() => { if (active) setLoading(false); });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, GraduationCap, Search } from 'lucide-react';
-import { authApi, sessionApi, teacherApi } from '../lib/api.js';
+import { authApi, readPublicCache, sessionApi, teacherApi } from '../lib/api.js';
 import { formatDateTime, formatTime } from '../lib/date.js';
 
 function Feedback({ error, loading }) {
@@ -11,10 +11,11 @@ function Feedback({ error, loading }) {
 }
 
 export function ConnectedTeachers() {
-  const [teachers, setTeachers] = useState([]);
+  const cached = readPublicCache('teachers');
+  const [teachers, setTeachers] = useState(cached?.teachers || []);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   useEffect(() => {
     let active = true;
     teacherApi.list().then((result) => { if (active) setTeachers(result.teachers); })

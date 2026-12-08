@@ -2,19 +2,53 @@ const API_BASE = (import.meta.env.VITE_API_URL || import.meta.env.NEXT_PUBLIC_AP
   .replace(/\/+$/, '');
 export const AUTH_TOKEN_KEY = 'noor_auth_token';
 
-export async function apiRequest(path, { method = 'GET', body, headers = {} } = {}) {
+const PUBLIC_CACHE_PREFIX = 'noor_public_cache_v1:';
+
+export function readPublicCache(key) {
+  try {
+    const entry = JSON.parse(window.sessionStorage.getItem(`${PUBLIC_CACHE_PREFIX}${key}`));
+    if (!entry || !Number.isFinite(entry.expiresAt) || entry.expiresAt < Date.now()) return null;
+    return entry.value;
+  } catch {
+    return null;
+  }
+}
+
+function writePublicCache(key, value, ttlMs = 5 * 60 * 1000) {
+  try {
+    window.sessionStorage.setItem(`${PUBLIC_CACHE_PREFIX}${key}`, JSON.stringify({
+      expiresAt: Date.now() + ttlMs,
+      value,
+    }));
+  } catch {
+    // Session storage can be unavailable in privacy modes; network requests still work.
+  }
+}
+
+export async function apiRequest(path, { method = 'GET', body, headers = {}, timeoutMs = 12_000, cacheKey, cacheTtlMs } = {}) {
   const apiPath = path.replace(/^\/api(?=\/|$)/, '');
   const token = window.sessionStorage.getItem(AUTH_TOKEN_KEY);
-  const response = await fetch(`${API_BASE}${apiPath}`, {
-    method,
-    credentials: 'include',
-    headers: {
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...headers,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${apiPath}`, {
+      method,
+      credentials: 'include',
+      signal: controller.signal,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('استغرق تحميل البيانات وقتًا أطول من المعتاد. حاول مرة أخرى.');
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : await response.text();
   if (!response.ok) {
@@ -24,6 +58,7 @@ export async function apiRequest(path, { method = 'GET', body, headers = {} } = 
     error.payload = payload;
     throw error;
   }
+  if (cacheKey) writePublicCache(cacheKey, payload, cacheTtlMs);
   return payload;
 }
 
@@ -118,7 +153,7 @@ export const authApi = {
 };
 
 export const reviewsApi = {
-  publicList: () => apiRequest('/api/reviews'),
+  publicList: () => apiRequest('/api/reviews', { cacheKey: 'reviews', cacheTtlMs: 5 * 60 * 1000 }),
   mine: () => apiRequest('/api/reviews/me'),
   submit: (data) => apiRequest('/api/reviews', { method: 'POST', body: data }),
   adminList: () => apiRequest('/api/admin/reviews'),
@@ -157,7 +192,7 @@ export const teacherApi = {
   updateProfile: (data) => apiRequest('/api/teacher/profile', { method: 'PUT', body: data }),
   availabilityForMe: () => apiRequest('/api/teacher/availability'),
   removeAvailability: (id) => apiRequest(`/api/teacher/availability/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  list: () => apiRequest('/api/teachers'),
+  list: () => apiRequest('/api/teachers', { cacheKey: 'teachers', cacheTtlMs: 5 * 60 * 1000 }),
   get: (id) => apiRequest(`/api/teachers/${encodeURIComponent(id)}`),
   availability: (id) => apiRequest(`/api/teachers/${encodeURIComponent(id)}/availability`),
   addAvailability: (data) => apiRequest('/api/teacher/availability', { method: 'POST', body: data }),

@@ -29,7 +29,8 @@ export const pool = new Pool({
   ssl: { rejectUnauthorized: true },
   max: 10,
   idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 10_000,
+  // Cross-region links to Neon can be slow; give the handshake room to finish.
+  connectionTimeoutMillis: 20_000,
   // Neon's pooler drops idle serverless connections; TCP keepalive avoids dead sockets.
   keepAlive: true,
   keepAliveInitialDelayMillis: 10_000,
@@ -39,6 +40,36 @@ export const pool = new Pool({
 pool.on('error', (error) => {
   console.error('Idle PostgreSQL client error (connection reused on next query):', error.message);
 });
+
+const publicCache = new Map();
+const PUBLIC_CACHE_TTL_MS = 30_000;
+async function getCachedPublicJson(key, load) {
+  const cached = publicCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const value = await load();
+  publicCache.set(key, { value, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS });
+  return value;
+}
+function invalidatePublicCache(...keys) {
+  keys.forEach((key) => publicCache.delete(key));
+}
+
+// The link to Neon is occasionally flaky: connections die mid-handshake or
+// mid-query with ECONNRESET/timeouts. A single retry recovers these because a
+// dropped connection means the statement never reached the server.
+const isTransientDbError = (error) => ['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND'].includes(error?.code)
+  || /connection terminated|timeout exceeded|connection timeout/i.test(error?.message || '');
+const poolQueryOriginal = pool.query.bind(pool);
+pool.query = async (...args) => {
+  try {
+    return await poolQueryOriginal(...args);
+  } catch (error) {
+    if (!isTransientDbError(error)) throw error;
+    console.warn('Transient database error, retrying once:', error.message);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    return poolQueryOriginal(...args);
+  }
+};
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -50,6 +81,10 @@ const allowedOrigins = new Set(
     .map((value) => value.trim())
     .filter(Boolean),
 );
+// Outside production, always trust local dev servers on any port (Vite picks 5173, 5174, ...).
+const devOriginPattern = process.env.NODE_ENV === 'production'
+  ? null
+  : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const roleValues = new Set(['student', 'child', 'parent', 'teacher', 'admin']);
 const studentRoles = new Set(['student', 'child']);
 
@@ -57,7 +92,9 @@ app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    if (!origin || allowedOrigins.has(origin) || devOriginPattern?.test(origin)) {
+      return callback(null, true);
+    }
     return callback(Object.assign(new Error('Origin is not allowed by CORS'), { status: 403 }));
   },
   credentials: true,
@@ -371,7 +408,7 @@ function normalizeAdhkar(category, payload) {
 app.use((request, response, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
     const origin = request.get('origin');
-    if (origin && !allowedOrigins.has(origin)) {
+    if (origin && !allowedOrigins.has(origin) && !devOriginPattern?.test(origin)) {
       return response.status(403).json({ message: 'مصدر الطلب غير مسموح.' });
     }
   }
@@ -821,12 +858,16 @@ app.get('/api/students/:id/baqarah/history', authenticate, asyncRoute(async (req
 }));
 
 app.get('/api/teachers', asyncRoute(async (_request, response) => {
-  const result = await pool.query(
-    `SELECT u.id, u.full_name, u.avatar, t.bio, t.specialization, t.experience_years
-     FROM teacher_profiles t JOIN users u ON u.id = t.user_id
-     WHERE u.is_active AND t.is_approved ORDER BY u.full_name`,
-  );
-  response.json({ teachers: result.rows });
+  const payload = await getCachedPublicJson('teachers', async () => {
+    const result = await pool.query(
+      `SELECT u.id, u.full_name, u.avatar, t.bio, t.specialization, t.experience_years
+       FROM teacher_profiles t JOIN users u ON u.id = t.user_id
+       WHERE u.is_active AND t.is_approved ORDER BY u.full_name`,
+    );
+    return { teachers: result.rows };
+  });
+  response.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+  response.json(payload);
 }));
 
 app.get('/api/teachers/:id', asyncRoute(async (request, response) => {
@@ -1564,37 +1605,45 @@ app.get('/api/adhkar/:id', asyncRoute(async (request, response) => {
 }));
 
 app.get('/api/programs', asyncRoute(async (_request, response) => {
-  const result = await pool.query(
-    `SELECT id, title, description FROM platform_programs
-     WHERE is_active ORDER BY sort_order, title`,
-  );
-  response.json({ programs: result.rows });
+  const payload = await getCachedPublicJson('programs', async () => {
+    const result = await pool.query(
+      `SELECT id, title, description FROM platform_programs
+       WHERE is_active ORDER BY sort_order, title`,
+    );
+    return { programs: result.rows };
+  });
+  response.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+  response.json(payload);
 }));
 
 app.get('/api/reviews', asyncRoute(async (_request, response) => {
-  const [result, summary] = await Promise.all([
-    pool.query(
-      `SELECT r.id, r.submitted_role, r.rating, r.review_text, r.created_at,
-         split_part(u.full_name, ' ', 1) AS first_name
-       FROM platform_reviews r
-       JOIN users u ON u.id = r.user_id
-       WHERE r.status = 'approved'
-       ORDER BY r.created_at DESC
-       LIMIT 100`,
-    ),
-    pool.query(
-      `SELECT COUNT(*)::INTEGER AS count,
-         COALESCE(ROUND(AVG(rating)::NUMERIC, 1), 0) AS average_rating
-       FROM platform_reviews WHERE status = 'approved'`,
-    ),
-  ]);
-  response.json({
-    reviews: result.rows,
-    summary: {
-      count: summary.rows[0].count,
-      average_rating: Number(summary.rows[0].average_rating),
-    },
+  const payload = await getCachedPublicJson('reviews', async () => {
+    const [result, summary] = await Promise.all([
+      pool.query(
+        `SELECT r.id, r.submitted_role, r.rating, r.review_text, r.created_at,
+           split_part(u.full_name, ' ', 1) AS first_name
+         FROM platform_reviews r
+         JOIN users u ON u.id = r.user_id
+         WHERE r.status = 'approved'
+         ORDER BY r.created_at DESC
+         LIMIT 100`,
+      ),
+      pool.query(
+        `SELECT COUNT(*)::INTEGER AS count,
+           COALESCE(ROUND(AVG(rating)::NUMERIC, 1), 0) AS average_rating
+         FROM platform_reviews WHERE status = 'approved'`,
+      ),
+    ]);
+    return {
+      reviews: result.rows,
+      summary: {
+        count: summary.rows[0].count,
+        average_rating: Number(summary.rows[0].average_rating),
+      },
+    };
   });
+  response.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+  response.json(payload);
 }));
 
 app.get('/api/reviews/me', authenticate, authorize('student', 'child', 'parent', 'teacher'),
@@ -1655,6 +1704,7 @@ app.put('/api/admin/reviews/:id/status', authenticate, authorize('admin'), async
   );
   if (!result.rows[0]) fail(404, 'التقييم غير موجود أو تمت مراجعته مسبقًا.');
   await recordAudit(request.user.id, `platform_review_${status}`, 'platform_review', result.rows[0].id);
+  invalidatePublicCache('reviews');
   response.json({ review: result.rows[0] });
 }));
 
@@ -1787,6 +1837,7 @@ app.post('/api/admin/programs', authenticate, authorize('admin', 'teacher'), asy
     [title, description, request.user.id],
   );
   await recordAudit(request.user.id, 'program_created', 'program', result.rows[0].id);
+  invalidatePublicCache('programs');
   response.status(201).json({ program: result.rows[0] });
 }));
 
@@ -1815,6 +1866,7 @@ app.put('/api/admin/programs/:id', authenticate, authorize('admin', 'teacher'), 
   );
   if (!result.rows[0]) fail(404, 'البرنامج غير موجود.');
   await recordAudit(request.user.id, 'program_updated', 'program', result.rows[0].id);
+  invalidatePublicCache('programs');
   response.json({ program: result.rows[0] });
 }));
 
@@ -1955,6 +2007,7 @@ app.put('/api/admin/teachers/:id/approval', authenticate, authorize('admin'), as
     [request.params.id, request.body.is_approved],
   );
   if (!result.rows[0]) fail(404, 'ملف المحفظ غير موجود.');
+  invalidatePublicCache('teachers');
   response.json({ teacher: result.rows[0] });
 }));
 
