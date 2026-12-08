@@ -53,6 +53,23 @@ const QURAN_API_BASE = 'https://api.quran.com/api/v4';
 const HISN_API_BASE = 'https://www.hisnmuslim.com/api/ar';
 const ADHKAR_SOURCE_IDS = { morning: 27, evening: 27, morning_evening: 27, after_prayer: 25 };
 
+function normalizeReciters(recitations) {
+  const recitersByName = new Map();
+  for (const reciter of recitations) {
+    const name = reciter.translated_name?.name || reciter.reciter_name;
+    const key = name.normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const priority = reciter.style === 'Murattal' ? 2 : reciter.style === 'Muallim' ? 0 : 1;
+    const current = recitersByName.get(key);
+    if (!current || priority > current.priority) {
+      recitersByName.set(key, {
+        priority,
+        reciter: { id: String(reciter.id), name },
+      });
+    }
+  }
+  return [...recitersByName.values()].map(({ reciter }) => reciter);
+}
+
 function normalizeAdhkar(category, payload) {
   const entries = Object.values(payload).find(Array.isArray);
   if (!entries) throw new Error('استجاب مصدر حصن المسلم بتنسيق أذكار غير متوقع.');
@@ -285,10 +302,7 @@ export const quranApi = {
       throw new Error('استجاب مصدر القرآن بقائمة قراء غير صالحة.');
     }
     return {
-      reciters: payload.recitations.map((reciter) => ({
-        id: String(reciter.id),
-        name: reciter.translated_name?.name || reciter.reciter_name,
-      })),
+      reciters: normalizeReciters(payload.recitations),
     };
   },
   recitation: async (chapter, reciterId) => {
