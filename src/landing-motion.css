@@ -1,0 +1,57 @@
+.landing-page .scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 520ms ease,
+    transform 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.landing-page .scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.app-shell .scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity 560ms ease,
+    transform 560ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.app-shell .scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+.app-shell main > section.scroll-reveal {
+  transform: translate3d(0, 34px, 0);
+}
+
+.app-shell main > section.scroll-reveal.is-visible {
+  transform: translate3d(0, 0, 0);
+}
+
+.landing-page .feature-card.scroll-reveal.is-visible:hover {
+  transform: translate3d(0, -4px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-page .scroll-reveal,
+  .landing-page .scroll-reveal.is-visible,
+  .app-shell .scroll-reveal,
+  .app-shell .scroll-reveal.is-visible,
+  .app-shell main > section.scroll-reveal,
+  .app-shell main > section.scroll-reveal.is-visible,
+  .landing-page .feature-card.scroll-reveal.is-visible:hover {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+}

@@ -18,6 +18,7 @@ import { ConnectedManagementPage, ConnectedProgramsPage } from './components/Con
 import { ConnectedPublicReviewsPage, ConnectedReviewModerationPage, ConnectedReviewsPage } from './components/ConnectedReviews.jsx';
 import { authApi, AUTH_TOKEN_KEY, publicChatApi } from './lib/api.js';
 import './adhkar.css';
+import './landing-motion.css';
 
 const studentLinks = [
   ['لوحتي','/student',LayoutDashboard],  ['ملفي الشخصي','/student/profile',UserRound],['رمز الطالب','/student/qr',QrCode],['وردي اليومي','/student/wird',BookMarked],['سورة البقرة','/student/baqarah',BookOpen],['المحفظون','/teachers',GraduationCap],['جلساتي','/student/sessions',CalendarDays],['حجز جلسة','/student/bookings',CalendarCheck],['تقدمي','/student/progress',ClipboardList],['شهاداتي','/student/certificates',FileBadge],['تقييم المنصة','/student/reviews',MessageSquareText]
@@ -35,7 +36,46 @@ function App(){
   const location = useLocation();
   const isPublic = location.pathname === '/student/teachers' || !/^\/(student|child|parent|teacher|admin)(?:\/|$)/.test(location.pathname);
   const notify = (msg) => { setNotice(msg); window.setTimeout(()=>setNotice(''),2600); };
-  return <div dir="rtl" className="app-shell">
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [location.pathname]);
+  useEffect(() => {
+    const root = document.querySelector('.app-shell');
+    if (!root) return undefined;
+    const selector = '[data-reveal], main > section, .page-intro, .public-page [class*="-grid"] > *, .dashboard-content [class*="-grid"] > *, .dashboard-content .panel';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || !('IntersectionObserver' in window)) {
+      root.querySelectorAll(selector).forEach((target) => target.classList.add('is-visible'));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+
+    const prepareTargets = () => {
+      const targets = [...root.querySelectorAll(selector)]
+        .filter((target) => !target.classList.contains('is-visible'));
+      targets.forEach((target, index) => {
+        if (!target.classList.contains('scroll-reveal')) target.classList.add('scroll-reveal');
+        target.style.setProperty('--reveal-delay', `${Math.min(index % 5, 4) * 70}ms`);
+        observer.observe(target);
+      });
+    };
+
+    prepareTargets();
+    const mutationObserver = new MutationObserver(prepareTargets);
+    mutationObserver.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      mutationObserver.disconnect();
+    };
+  }, [location.pathname]);
+  return <div dir="rtl" className="app-shell" onInvalidCapture={(event) => event.preventDefault()}>
     {isPublic ? <PublicLayout notify={notify}/> : <DashboardLayout role={role} setRole={setRole} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} notify={notify}/>}
     {notice && <div className="toast"><CheckCircle2 size={18}/>{notice}</div>}
   </div>;
@@ -68,13 +108,14 @@ function PublicLayout({notify}){
 }
 
 function Landing({showSignup}){
-  return <main><section className="hero"><div className="container hero-grid"><div className="hero-copy"><h1>﴿نُورٌ عَلَىٰ نُورٍ ۗ<br/><em>يَهْدِي اللَّهُ لِنُورِهِ مَن يَشَاءُ﴾</em></h1><p className="hero-desc">منصة نور تقرّبك من القرآن؛ تعلّمًا وحفظًا ومتابعةً، وتجمع الطالب بمحفظه في رحلة واضحة ومنظّمة.</p><div className="hero-actions"><Link to="/register" className="btn btn-primary btn-large">ابدأ رحلتك مع نور <ArrowLeft size={18}/></Link><Link to="/programs" className="text-link">تعرّف على البرامج <ChevronLeft size={17}/></Link></div><div className="hero-note"><ShieldCheck size={17}/> متابعة منظّمة، وخصوصية تراعي كل مستخدم</div></div><div className="hero-art"><div className="art-caption"><span>نُورٌ عَلَى نُورٍ</span><small>رحلتك القرآنية تبدأ بخطوة</small></div><BookScene/><div className="art-stamp">ن</div><div className="art-bottom"><span className="tiny-line"/> قراءة · حفظ · متابعة</div></div></div><div className="hero-foot container"><span>منهج واضح لكل مرحلة</span><span>تعليم يراعي رحلتك</span><span>مساحة هادئة للقراءة</span></div></section>
-    <section className="section container"><div className="section-heading"><div><span className="section-kicker">ما الذي يقدّمه نور؟</span><h2>كل ما تحتاجه في رحلتك،<br/>في مكان واحد.</h2></div><p>من أول صفحة تقرؤها إلى كل خطوة تحفظها، صُممت نور لتجعل المتابعة أقرب وأسهل.</p></div><div className="feature-grid"><Feature icon={BookOpen} n="01" title="مصحفك بين يديك" desc="قراءة هادئة، وتنقّل بين السور والصفحات، مع الاستماع والبحث والتفسير عند توفره."/><Feature icon={GraduationCap} n="02" title="محفظون في رحلتك" desc="تعرّف على المحفظين، اطّلع على ملفاتهم، واحجز موعدًا يناسب وقتك."/><Feature icon={ClipboardList} n="03" title="تقدّم واضح" desc="تابع موضع الحفظ والمراجعة وسجل الجلسات والإنجازات دون تشتت."/><Feature icon={Heart} n="04" title="وردك وأذكارك" desc="اختر وردك اليومي، وتابع قراءة سورة البقرة اليومية كل واحدة بسجل مستقل."/></div></section>
-    <section className="verse-band"><div className="container verse-inner"><span className="verse-ornament">۞</span><p>وَقُل رَّبِّ زِدْنِي عِلْمًا</p><small>طه · ١١٤</small></div></section>
+  const landingRef = useRef(null);
+  return <main ref={landingRef} className="landing-page"><section className="hero"><div className="container hero-grid"><div className="hero-copy" data-reveal><h1>﴿نُورٌ عَلَىٰ نُورٍ ۗ<br/><em>يَهْدِي اللَّهُ لِنُورِهِ مَن يَشَاءُ﴾</em></h1><p className="hero-desc">منصة نور تقرّبك من القرآن؛ تعلّمًا وحفظًا ومتابعةً، وتجمع الطالب بمحفظه في رحلة واضحة ومنظّمة.</p><div className="hero-actions"><Link to="/register" className="btn btn-primary btn-large">ابدأ رحلتك مع نور <ArrowLeft size={18}/></Link><Link to="/programs" className="text-link">تعرّف على البرامج <ChevronLeft size={17}/></Link></div><div className="hero-note"><ShieldCheck size={17}/> متابعة منظّمة، وخصوصية تراعي كل مستخدم</div></div><div className="hero-art" data-reveal><div className="art-caption"><span>نُورٌ عَلَى نُورٍ</span><small>رحلتك القرآنية تبدأ بخطوة</small></div><BookScene/><div className="art-stamp">ن</div><div className="art-bottom"><span className="tiny-line"/> قراءة · حفظ · متابعة</div></div></div><div className="hero-foot container"><span data-reveal>منهج واضح لكل مرحلة</span><span data-reveal>تعليم يراعي رحلتك</span><span data-reveal>مساحة هادئة للقراءة</span></div></section>
+    <section className="section container"><div className="section-heading" data-reveal><div><span className="section-kicker">ما الذي يقدّمه نور؟</span><h2>كل ما تحتاجه في رحلتك،<br/>في مكان واحد.</h2></div><p>من أول صفحة تقرؤها إلى كل خطوة تحفظها، صُممت نور لتجعل المتابعة أقرب وأسهل.</p></div><div className="feature-grid"><Feature icon={BookOpen} n="01" title="مصحفك بين يديك" desc="قراءة هادئة، وتنقّل بين السور والصفحات، مع الاستماع والبحث والتفسير عند توفره."/><Feature icon={GraduationCap} n="02" title="محفظون في رحلتك" desc="تعرّف على المحفظين، اطّلع على ملفاتهم، واحجز موعدًا يناسب وقتك."/><Feature icon={ClipboardList} n="03" title="تقدّم واضح" desc="تابع موضع الحفظ والمراجعة وسجل الجلسات والإنجازات دون تشتت."/><Feature icon={Heart} n="04" title="وردك وأذكارك" desc="اختر وردك اليومي، وتابع قراءة سورة البقرة اليومية كل واحدة بسجل مستقل."/></div></section>
+    <section className="verse-band"><div className="container verse-inner" data-reveal><span className="verse-ornament">۞</span><p>وَقُل رَّبِّ زِدْنِي عِلْمًا</p><small>طه · ١١٤</small></div></section>
     <AssistantChat/>
     <ConnectedPublicReviewsPage compact/>
-    <section className="section container"><div className="section-heading"><div><span className="section-kicker">خطوات بسيطة</span><h2>ابدأ من حيث أنت.</h2></div><Link to="/register" className="text-link">إنشاء حساب <ArrowLeft size={17}/></Link></div><div className="steps-grid"><Step n="١" title="أنشئ حسابك" desc="اختر نوع الحساب وأكمل بياناتك الأساسية."/><Step n="٢" title="اختر مسارك" desc="تصفّح المحفظين والبرامج المتاحة لك."/><Step n="٣" title="تابع رحلتك" desc="احجز جلساتك وسجّل وردك وتقدّمك."/></div></section>
-    <section className="cta-section container"><div><span className="section-kicker light-kicker">نور — رفيق رحلتك</span><h2>اجعل للقرآن موعدًا<br/>في يومك.</h2><p>ابدأ بخطوة صغيرة، واترك لكل يوم أثره.</p></div>{showSignup&&<Link to="/register" className="btn btn-white btn-large">إنشاء حساب جديد <ArrowLeft size={18}/></Link>}</section></main>;
+    <section className="section container"><div className="section-heading" data-reveal><div><span className="section-kicker">خطوات بسيطة</span><h2>ابدأ من حيث أنت.</h2></div><Link to="/register" className="text-link">إنشاء حساب <ArrowLeft size={17}/></Link></div><div className="steps-grid"><Step n="١" title="أنشئ حسابك" desc="اختر نوع الحساب وأكمل بياناتك الأساسية."/><Step n="٢" title="اختر مسارك" desc="تصفّح المحفظين والبرامج المتاحة لك."/><Step n="٣" title="تابع رحلتك" desc="احجز جلساتك وسجّل وردك وتقدّمك."/></div></section>
+    <section className="cta-section container"><div data-reveal><span className="section-kicker light-kicker">نور — رفيق رحلتك</span><h2>اجعل للقرآن موعدًا<br/>في يومك.</h2><p>ابدأ بخطوة صغيرة، واترك لكل يوم أثره.</p></div>{showSignup&&<Link to="/register" className="btn btn-white btn-large" data-reveal>إنشاء حساب جديد <ArrowLeft size={18}/></Link>}</section></main>;
 }
 function AssistantChat(){
   const [messages,setMessages] = useState([{role:'welcome',text:'مرحبًا بك! أنا مساعد نور. كيف أستطيع مساعدتك في رحلتك مع القرآن؟'}]);
@@ -106,10 +147,10 @@ function AssistantChat(){
     }
   };
   const suggestions=['كيف أبدأ بحفظ القرآن؟','اقترح لي وردًا يوميًا','كيف أراجع ما حفظت؟'];
-  return <section className="assistant-section" aria-labelledby="assistant-title"><div className="container assistant-layout"><div className="assistant-copy"><span className="section-kicker">مساعدك في نور</span><h2 id="assistant-title">عندك سؤال؟<br/><em>اسأل نور.</em></h2><p>اسأل مساعد نور مباشرةً، من دون الحاجة إلى إنشاء حساب.</p></div><div className="assistant-card"><div className="assistant-header"><span className="assistant-avatar"><Bot size={21}/></span><div className="assistant-presence"><strong>مساعد نور</strong><small><i aria-hidden="true"/>متاح للجميع</small></div></div><div className="assistant-messages" ref={messagesRef} role="log" aria-label="محادثتك مع مساعد نور" aria-live="polite" aria-relevant="additions">{messages.map((item,index)=><div className={`assistant-message ${item.role==='user'?'user-message':'bot-message'}`} key={`${item.role}-${index}`}>{item.role!=='user'&&<span className="assistant-message-avatar"><Bot size={15}/></span>}<p>{item.text}</p></div>)}{sending&&<p role="status">يفكر مساعد نور...</p>}</div><div className="assistant-suggestions" aria-label="أسئلة مقترحة">{suggestions.map((suggestion)=><button type="button" key={suggestion} onClick={()=>setDraft(suggestion)} disabled={sending}>{suggestion}</button>)}</div>{error&&<p className="api-error assistant-error" role="alert">{error}</p>}<form className="assistant-form" onSubmit={send}><label className="sr-only" htmlFor="public-assistant-question">اكتب سؤالك لمساعد نور</label><input id="public-assistant-question" value={draft} onChange={(event)=>setDraft(event.target.value)} maxLength={2000} placeholder="اكتب سؤالك هنا..." autoComplete="off"/><button type="submit" disabled={!draft.trim()||sending} aria-label="إرسال السؤال"><Send size={18}/></button></form><p className="assistant-disclaimer">المحادثة مؤقتة ولا تُحفَظ في حساب. لا تشارك معلومات شخصية، ولا تعتمد على المساعد للفتوى أو الأحكام الشرعية.</p></div></div></section>;
+  return <section className="assistant-section" aria-labelledby="assistant-title"><div className="container assistant-layout"><div className="assistant-copy" data-reveal><span className="section-kicker">مساعدك في نور</span><h2 id="assistant-title">عندك سؤال؟<br/><em>اسأل نور.</em></h2><p>اسأل مساعد نور مباشرةً، من دون الحاجة إلى إنشاء حساب.</p></div><div className="assistant-card" data-reveal><div className="assistant-header"><span className="assistant-avatar"><Bot size={21}/></span><div className="assistant-presence"><strong>مساعد نور</strong><small><i aria-hidden="true"/>متاح للجميع</small></div></div><div className="assistant-messages" ref={messagesRef} role="log" aria-label="محادثتك مع مساعد نور" aria-live="polite" aria-relevant="additions">{messages.map((item,index)=><div className={`assistant-message ${item.role==='user'?'user-message':'bot-message'}`} key={`${item.role}-${index}`}>{item.role!=='user'&&<span className="assistant-message-avatar"><Bot size={15}/></span>}<p>{item.text}</p></div>)}{sending&&<p role="status">يفكر مساعد نور...</p>}</div><div className="assistant-suggestions" aria-label="أسئلة مقترحة">{suggestions.map((suggestion)=><button type="button" key={suggestion} onClick={()=>setDraft(suggestion)} disabled={sending}>{suggestion}</button>)}</div>{error&&<p className="api-error assistant-error" role="alert">{error}</p>}<form className="assistant-form" onSubmit={send}><label className="sr-only" htmlFor="public-assistant-question">اكتب سؤالك لمساعد نور</label><input id="public-assistant-question" value={draft} onChange={(event)=>setDraft(event.target.value)} maxLength={2000} placeholder="اكتب سؤالك هنا..." autoComplete="off"/><button type="submit" disabled={!draft.trim()||sending} aria-label="إرسال السؤال"><Send size={18}/></button></form><p className="assistant-disclaimer">المحادثة مؤقتة ولا تُحفَظ في حساب. لا تشارك معلومات شخصية، ولا تعتمد على المساعد للفتوى أو الأحكام الشرعية.</p></div></div></section>;
 }
-function Feature({icon:Icon,n,title,desc}){return <article className="feature-card"><div className="feature-top"><span className="feature-icon"><Icon size={23}/></span><small>{n}</small></div><h3>{title}</h3><p>{desc}</p><span className="feature-rule"/></article>}
-function Step({n,title,desc}){return <article className="step-card"><span>{n}</span><div><h3>{title}</h3><p>{desc}</p></div></article>}
+function Feature({icon:Icon,n,title,desc}){return <article className="feature-card" data-reveal><div className="feature-top"><span className="feature-icon"><Icon size={23}/></span><small>{n}</small></div><h3>{title}</h3><p>{desc}</p><span className="feature-rule"/></article>}
+function Step({n,title,desc}){return <article className="step-card" data-reveal><span>{n}</span><div><h3>{title}</h3><p>{desc}</p></div></article>}
 function PublicFooter({showSignup}){return <footer className="site-footer">
   <div className="container footer-grid">
     <div className="footer-brand">
